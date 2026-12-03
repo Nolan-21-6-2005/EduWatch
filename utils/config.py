@@ -93,4 +93,5 @@ css_files = [
     "view/style/camera.css",
     "view/style/auth.css",
     "view/style/profile.css",
+    "view/style/settings.css",
 ]

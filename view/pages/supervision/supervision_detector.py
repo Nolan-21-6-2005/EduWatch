@@ -90,3 +90,11 @@ with log_col:
             f"{API_BASE}/violations/panel?session={SESSION_MAP[room_type]}",
             height=IFRAME_HEIGHT,
         )
+    # Liên kết trang gốc của Streamlit (cùng đường dẫn đã khai báo trong view/navigation.py):
+    # chuyển trang phía client, giữ nguyên phiên đăng nhập, không cần session_state.
+    with st.container(key="log_more"):
+        st.page_link(
+            "view/pages/logs.py",
+            label="XEM TẤT CẢ LỊCH SỬ",
+            use_container_width=True,
+        )

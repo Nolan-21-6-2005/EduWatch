@@ -152,26 +152,6 @@
     text-align: center;
     font-size: 11px;
 }
-.violation-footer {
-    margin-top: 10px;
-    display: flex;
-    justify-content: center;
-}
-.violation-footer a {
-    width: 100%;
-    min-height: 38px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid #4ca66b;
-    border-radius: 999px;
-    color: #13804a;
-    background: #fff;
-    font-size: 10px;
-    font-weight: 800;
-    text-decoration: none;
-    letter-spacing: .05em;
-}
 .violation-row-title { color: #293b30; font-weight: 700; }
 .violation-row-sub { display: block; margin-top: 2px; color: #89968c; font-size: 11px; }
 .confidence-high { color: #378653; }
@@ -479,5 +459,3 @@ html, body {
 
 
 .violation-reviewed { margin-top: 5px; font-size: 11px; font-weight: 700; }
-.violation-footer { flex: none; margin-top: 8px; }
-.violation-footer a { min-height: 36px; font-size: 11px; }

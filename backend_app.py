@@ -21,6 +21,7 @@ from src.backend.violation_router import router as violation_router
 from src.backend.request_router import router as request_router
 from src.backend.buildings_router import router as buildings_router
 from src.backend.building_viewers_router import router as building_viewers_router
+from src.backend.settings_router import router as settings_router
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -60,4 +61,4 @@ EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/evidence", StaticFiles(directory=EVIDENCE_DIR), name="evidence")
 app.include_router(buildings_router)
 app.include_router(building_viewers_router)
-
+app.include_router(settings_router)

@@ -7,7 +7,6 @@ vi phạm đủ độ tin cậy được ghi vào Violation_Logs lần lượt t
 """
 from __future__ import annotations
 
-import os
 import threading
 import time
 from concurrent.futures import Future, TimeoutError as FutureTimeout
@@ -18,20 +17,22 @@ import cv2
 import numpy as np
 
 import utils.config as camera_state
+from src.services import hardware_services
 from src.services.detection_pipeline import DetectionPipeline
+from src.services.onnx_directml import DirectMLYOLO
 from src.services.save_violation_services import _save_violation
 from utils.helper import getmodel_path
 
 MAX_SLOTS = 4
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
-MAX_SIDE = 1280                      # ảnh lớn hơn sẽ được thu nhỏ khi lưu
+MAX_SIDE = 1152                      # ảnh lớn hơn sẽ được thu nhỏ khi lưu
 MAX_STORED = 64                      # số ảnh tối đa giữ trong bộ nhớ
 CONF_THRESHOLD = camera_state.LOG_CONF_THRESHOLD  # >= 0.6 mới vẽ/ghi log; >= 0.85 tự submit
 # IoU cao hơn giúp giữ lại các box cùng nhãn có vùng chồng lấn; nếu quá cao
 # có thể xuất hiện box trùng của cùng một đối tượng, cần kiểm tra bằng ảnh thực tế.
 NMS_IOU_THRESHOLD = 0.85
 MAX_DETECTIONS_PER_IMAGE = 1000
-IMGSZ = 320
+IMGSZ = 1536
 JPEG_QUALITY = 90
 INFERENCE_TIMEOUT = 60.0             # giây chờ kết quả AI (lần đầu còn phải nạp model)
 
@@ -57,26 +58,43 @@ _store: dict[str, UploadedImage] = {}
 _store_lock = threading.Lock()
 
 
-@lru_cache(maxsize=1)
-def _device_args() -> dict:
-    """GPU NVIDIA (CUDA) thì chạy GPU + FP16; không có thì chạy CPU. Nhận ra tự động."""
-    try:
-        import torch
-
-        if torch.cuda.is_available():
-            return {"device": 0, "half": True}
-        # CPU: dùng hết nhân vật lý hợp lý, tránh tranh chấp luồng với server/Streamlit.
-        torch.set_num_threads(max(1, min(os.cpu_count() or 4, 8)))
-    except Exception:
-        pass
-    return {"device": "cpu"}
+# Trạng thái model đang chạy, để trang Cài đặt hiển thị (cập nhật mỗi lần nạp model).
+_model_state: dict = {"loaded": False, "use_gpu": None, "device_id": None,
+                      "providers": [], "note": "", "error": None}
 
 
 @lru_cache(maxsize=1)
 def get_model():
-    from ultralytics import YOLO  # nạp muộn để backend khởi động nhanh
+    """Nạp model ONNX theo cài đặt tăng tốc phần cứng; lỗi GPU thì tự chuyển sang CPU."""
+    use_gpu, device_id, note = hardware_services.resolve_device()
+    model_path = str(getmodel_path())  # getmodel_path() cần trỏ tới file .onnx
+    error = None
+    try:
+        model = DirectMLYOLO(model_path, device_id=device_id, use_gpu=use_gpu)
+    except Exception as exc:
+        if not use_gpu:
+            raise
+        error = f"{exc}"
+        print("Không nạp được model bằng GPU, chuyển sang CPU:", exc)
+        model = DirectMLYOLO(model_path, use_gpu=False)
+    _model_state.update(
+        loaded=True, use_gpu=model.use_gpu, device_id=model.device_id if model.use_gpu else None,
+        providers=model.active_providers, note=note, error=error,
+    )
+    return model
 
-    return YOLO(str(getmodel_path()))  # str(): ultralytics/torch xử lý đường dẫn Windows ổn định
+
+def model_status() -> dict:
+    """Thiết bị đang chạy YOLO (loaded=False nghĩa là model chưa nạp xong)."""
+    return dict(_model_state)
+
+
+def reload_model() -> None:
+    """Áp dụng cài đặt mới: bỏ model cũ rồi nạp lại ở nền (không chặn người dùng)."""
+    get_model.cache_clear()
+    _model_state.update(loaded=False, use_gpu=None, device_id=None, providers=[], note="", error=None)
+    pipeline.reset_model()
+    warmup_async()
 
 
 def _key(camera_id: int, slot: int) -> str:
@@ -135,7 +153,7 @@ pipeline = DetectionPipeline(
     on_detect=_on_detect,
     label_map=camera_state.VIOLATION_LABELS,
     session_labels=camera_state.SESSION_LABELS,
-    predict_kwargs=_device_args,
+    predict_kwargs=lambda: {},
 )
 
 

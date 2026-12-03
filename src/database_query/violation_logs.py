@@ -14,11 +14,18 @@ def _rows(query: str, params=()):
 
 
 def db_rows(limit: int = 8, labels=None):
-    """Log mới nhất; ``labels`` (nếu có) chỉ giữ các loại vi phạm thuộc loại phòng đang chọn."""
-    labels = sorted(labels) if labels else []
-    label_filter = (
+    """Log mới nhất. ``labels`` (danh sách giá trị ``loai_vi_pham``, xem ``label_variants``) chỉ
+    giữ các loại vi phạm thuộc loại phòng đang chọn.
+
+    Lọc theo nhãn, không theo cột ``session``: lỗi dùng chung (ngủ gật, ăn uống, rời vị trí)
+    tồn tại ở cả hai loại phòng nên phải hiện ở cả hai; lỗi chỉ có ở phòng thi thì không hiện
+    ở phòng thường.
+    """
+    labels = list(labels) if labels else []
+    session_filter = (
         f"WHERE v.loai_vi_pham IN ({','.join('?' * len(labels))})" if labels else ""
     )
+    params = (*labels, limit)
     query = f"""
         SELECT v.id, v.loai_vi_pham, v.thoi_gian, v.image_path,
                v.confidence, v.review_status, c.vi_tri_goc,
@@ -27,13 +34,13 @@ def db_rows(limit: int = 8, labels=None):
         LEFT JOIN Cameras AS c ON c.id = v.camera_id
         LEFT JOIN Rooms AS r ON r.id = c.room_id
         LEFT JOIN Buildings AS b ON b.id = r.building_id
-        {label_filter}
+        {session_filter}
         ORDER BY datetime(v.thoi_gian) DESC, v.id DESC
         LIMIT ?
     """
     with db_connect() as conn:
         conn.row_factory = sqlite3.Row
-        return conn.execute(query, (*labels, limit)).fetchall()
+        return conn.execute(query, params).fetchall()
 
 
 def get_violation_logs(
@@ -146,8 +153,8 @@ def get_violation_report_kpis(
     }
 
 def count_pending_violations(labels=None) -> int:
-    """Count violation records that have not yet been reviewed (optionally only given labels)."""
-    labels = sorted(labels) if labels else []
+    """Đếm vi phạm chưa xử lý (nếu có ``labels`` thì chỉ tính các loại vi phạm đó)."""
+    labels = list(labels) if labels else []
     query = "SELECT COUNT(*) FROM Violation_Logs WHERE COALESCE(review_status, 'pending') = ?"
     if labels:
         query += f" AND loai_vi_pham IN ({','.join('?' * len(labels))})"

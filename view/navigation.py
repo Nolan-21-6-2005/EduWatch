@@ -28,6 +28,13 @@ PROFILE_PAGE = st.Page(
     visibility="hidden"
 )
 
+SETTINGS_PAGE = st.Page(
+    "view/pages/settings.py",
+    title="Cài đặt",
+    url_path="settings",
+    visibility="hidden",
+)
+
 def get_pages_for_role(role: int):
     """Trả về danh sách trang Dashboard tương ứng với role."""
 
@@ -64,6 +71,7 @@ def get_pages_for_role(role: int):
                 url_path="users",
             ),
             PROFILE_PAGE,
+            SETTINGS_PAGE,
         ]
 
     if role == 1:
@@ -87,6 +95,7 @@ def get_pages_for_role(role: int):
                 url_path="field-report",
             ),
             PROFILE_PAGE,
+            SETTINGS_PAGE,
         ]
 
     if role == 2:
@@ -110,6 +119,7 @@ def get_pages_for_role(role: int):
                 url_path="issue-report",
             ),
             PROFILE_PAGE,
+            SETTINGS_PAGE,
         ]
 
     return []

@@ -36,7 +36,8 @@ xác nhận hoặc báo sai theo thời gian thực. Giao diện Streamlit, back
 
 **Giám sát và nhật ký**
 
-- [x] Nhật ký vi phạm cập nhật **thời gian thực** (độ trễ khoảng 1 giây), chỉ thêm/sửa đúng thẻ thay đổi, lọc theo loại phòng đang chọn.
+- [x] Nhật ký vi phạm cập nhật **thời gian thực** (độ trễ khoảng 1 giây), chỉ thêm/sửa đúng thẻ thay đổi. Chọn **Phòng thường** thì chỉ hiện log của 3 lỗi dùng chung (ngủ gật, ăn uống, rời vị trí); chọn **Phòng thi** thì hiện log của cả 8 lỗi. Log của lỗi dùng chung hiện ở cả hai phòng; lỗi chỉ có ở phòng thi không hiện ở phòng thường.
+- [x] Nút **XEM TẤT CẢ LỊCH SỬ** ở panel chuyển thẳng sang trang Nhật ký vi phạm bằng điều hướng của Streamlit (`st.page_link`), không làm mất phiên đăng nhập.
 - [x] Trang Nhật ký vi phạm có bộ lọc theo ngày, tòa nhà/phòng, chế độ, loại vi phạm, trạng thái; xuất CSV.
 - [x] Thống kê báo cáo cho quản trị viên: KPI theo phòng thi/phòng thường, biểu đồ cột loại vi phạm đã xác nhận.
 
@@ -44,7 +45,7 @@ xác nhận hoặc báo sai theo thời gian thực. Giao diện Streamlit, back
 
 - [x] Ba vai trò (Học viện/Admin, Giảng viên, Bảo vệ) với menu và quyền xem riêng; thanh tìm kiếm trang trên topbar.
 - [x] Quản lý tòa nhà, phòng, camera và người dùng (gán vai trò, khóa/mở khóa, đặt lại mật khẩu).
-- [x] Luồng biên bản (giảng viên) và báo cáo sự cố (bảo vệ) có thông báo và duyệt bởi quản trị viên.
+- [x] Luồng biên bản (giảng viên) và báo cáo sự cố (bảo vệ) có thông báo và duyệt bởi quản trị viên. Tòa nhà/phòng trong form nhập bằng ô văn bản và được chuẩn hóa về đúng tên trong CSDL khi khớp; bộ lọc "Tòa nhà / Phòng học" của các bảng lịch sử lấy từ bảng Buildings + Rooms (xem mục 3).
 - [x] Chạy ổn trên Windows: một lệnh khởi động cả hai tiến trình, tự dùng GPU nếu có, SQLite không bị khóa, xử lý đường dẫn có dấu tiếng Việt.
 
 > Chưa có số liệu đánh giá định lượng (mAP, precision, recall theo từng lớp và từng góc camera) trong repo.
@@ -69,7 +70,6 @@ Hệ quả khi vận hành:
 ### 2.2. Hạn chế về mô hình và nhận diện
 
 - Chưa có đánh giá định lượng theo từng góc camera và từng loại phòng (xem mục 1).
-- Kích thước suy luận `IMGSZ = 320` (trong `src/services/camera_services.py`) ưu tiên tốc độ trên CPU; đối tượng nhỏ hoặc ở xa có thể bị bỏ sót. Chưa thử nghiệm các kích thước lớn hơn.
 - YOLO trả về box sau NMS (`iou=0,85`, `max_det=1000`). Ứng dụng lưu độc lập mọi box được trả về, nhưng không khôi phục được box mà NMS đã loại; IoU cao có thể sinh box trùng cho cùng một đối tượng.
 - Nhận diện theo từng ảnh riêng lẻ, chưa xét chuỗi thời gian (ví dụ "ngủ gật" cần kéo dài > 15 giây, "đứng dậy" cần so với mặt bằng chung theo thời gian làm bài). Ngưỡng thời gian trong bảng mô tả sự kiện chưa được áp dụng.
 
@@ -97,6 +97,13 @@ Database kèm theo chứa nhiều log mẫu (nhãn tiếng Việt, ảnh `illust
 | Học viện (Admin) | 0 | Thống kê báo cáo, Giám sát trực tiếp, Nhật ký vi phạm, Danh sách tòa nhà (thêm/sửa/kích hoạt), Quản lý người dùng |
 | Giảng viên | 1 | Giám sát trực tiếp (bật AI, chọn Phòng thi/Phòng thường), Nhật ký vi phạm, Xuất biên bản |
 | Bảo vệ | 2 | Giám sát an ninh (chỉ xem), Danh sách tòa nhà (chỉ xem), Báo cáo sự cố |
+
+**Bộ lọc của các bảng lịch sử** (Xuất biên bản, Báo cáo sự cố, hai tab trong Thống kê báo cáo):
+
+- *Tòa nhà / Phòng học*: danh sách lấy từ bảng `Buildings` + `Rooms` của CSDL (`src/services/report_locations.py`), kể cả tòa nhà/phòng đã ngừng hoạt động (ghi chú "ngừng hoạt động") vì lịch sử vẫn thuộc về chúng. Báo cáo được gắn với phòng theo **mã phòng** (ND.101, B.103...), nên dữ liệu cũ ghi "Giảng đường Nguyễn Đăng" vẫn khớp với tòa nhà "Nguyễn Đăng" trong CSDL. Báo cáo của phòng không có trong CSDL chỉ hiện khi chọn "Tất cả phòng học".
+- *Loại sự cố* / *Môn thi*: chữ do người dùng nhập, không có bảng danh mục, nên lấy các giá trị thật đang có trong CSDL và gộp các cách viết chỉ khác hoa/thường hoặc khoảng trắng.
+- *Trạng thái*: đúng ba trạng thái của CSDL (Chờ xử lý, Đã xác nhận, Đã hủy).
+- Form tạo báo cáo (bảo vệ, giảng viên): Tòa nhà và Phòng là **ô văn bản** (gợi ý lấy từ CSDL). Gõ khớp một tòa nhà/phòng trong CSDL (không phân biệt hoa/thường, thừa khoảng trắng, thêm/bớt "Giảng đường") thì lưu đúng tên chuẩn; không khớp thì giữ nguyên chữ đã nhập.
 
 Tất cả vai trò có trang **Thông tin cá nhân** (mở từ sidebar hoặc thanh tìm kiếm) và chuông **thông báo**.
 Điều hướng khai báo duy nhất trong `view/navigation.py` bằng `st.navigation()`; danh sách trang đổi theo `role`.
@@ -178,7 +185,7 @@ src/
   database_query/         Truy vấn SQL: admin, auth, buildings_manager, notifications, profile, violation_logs
   frontend/               Gọi API từ Streamlit: camera_request, login_request, signup_request, profile_service
   services/               camera_services, detection_pipeline, vi_draw, save_violation_services,
-                          violation_log_services, live_events, avatar_services, profile_service, load_report_record
+                          violation_log_services, live_events, avatar_services, profile_service, load_report_record, report_locations
 utils/                    config.py (cấu hình, ngưỡng, nhãn), db.py (kết nối SQLite), helper.py, labels_vi.py
 view/
   navigation.py           Khai báo trang theo role
@@ -241,7 +248,7 @@ Tham số trong code:
 |---|---|---|
 | Ngưỡng ghi log / tự xác nhận | `utils/config.py` | 0,6 / 0,85 |
 | Nhãn theo loại phòng | `utils/config.py` (`SESSION_LABELS`) | study: 3 nhãn, exam: 8 nhãn |
-| Kích thước suy luận, NMS IoU, số box tối đa | `src/services/camera_services.py` | 320, 0,85, 1000 |
+| Kích thước suy luận, NMS IoU, số box tối đa | `src/services/camera_services.py` | 1024, 0,85, 1000 |
 | Batch tối đa, cửa sổ gom batch | `src/services/detection_pipeline.py` | 4 ảnh, 0,08 giây |
 | Ảnh lưu tối đa, dung lượng tải lên, cạnh dài tối đa | `src/services/camera_services.py` | 64, 10 MB, 1280 px |
 | Hàng đợi bằng chứng | `src/services/detection_pipeline.py` | 256 |
@@ -261,6 +268,7 @@ SQLite `data_model/eduwatch.db`, bật chế độ WAL. Mọi truy vấn đi qua
 **Dữ liệu mẫu trong bản đang kèm theo** (7 tòa nhà, 21 phòng, 84 camera, 1269 log, 36 yêu cầu): phần lớn log là dữ liệu minh họa
 (nhãn tiếng Việt như "Ngủ gật", "Cúi người sâu"), dùng ảnh `data_model/evidence/illustrative_*.jpg` (8 ảnh có watermark **ẢNH MINH HỌA**
 và một bounding box). Nhiều log cùng loại dùng chung một ảnh minh họa. Các ảnh này **chỉ để kiểm tra giao diện, không phải bằng chứng thật**.
+Báo cáo sự cố và biên bản mẫu cũng tạo từ giá trị cố định trước đây của form (ví dụ phòng `ND.202`, `ND.206`, `ND.301`, `ND.211`, `A.202`, không có trong bảng `Rooms`): 14/132 yêu cầu trong bản kèm theo chỉ hiện khi chọn "Tất cả phòng học".
 Log do model ghi có nhãn tiếng Anh và ảnh `detection_*.jpg`. Muốn số liệu thống kê chỉ phản ánh model, hãy xóa các log mẫu trước khi đánh giá.
 
 Script `restore_illustrative_evidence.py` (gán ảnh minh họa cho bản ghi thiếu ảnh) không còn nằm trong bản project hiện tại.
@@ -275,7 +283,7 @@ Backend chạy tại `http://127.0.0.1:8000`.
 | Quản trị người dùng | `GET /admin/users`, `PUT /admin/users/{id}/role`, `PUT /admin/users/{id}/status`, `PUT /admin/users/{id}/password` |
 | Tòa nhà | `GET /locations`, `POST/PUT /locations/buildings`, `/locations/rooms`, `/locations/cameras`, `GET /locations/panel`, `GET /locations/panel_viewer` |
 | Camera | `POST /camera/upload?camera_id=&slot=` (body là bytes ảnh), `GET /camera/frame?camera_id=&slot=&session=`, `GET /camera/status`, `POST /model/start`, `POST /model/stop` |
-| Vi phạm | `GET /violations`, `GET /violations/live?session=&since=`, `GET /violations/panel?session=`, `POST /violations/{id}/review` |
+| Vi phạm | `GET /violations?session=`, `GET /violations/live?session=&since=`, `GET /violations/panel?session=`, `POST /violations/{id}/review` |
 | Biên bản / sự cố | `POST /requests/{id}/approve`, `POST /requests/{id}/reject` |
 | Ảnh bằng chứng | `GET /evidence/{tên_file}` (file tĩnh) |
 

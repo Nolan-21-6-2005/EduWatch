@@ -47,6 +47,17 @@ def canonical_label(label: str | None) -> str | None:
     return _ALIASES.get(key, key)
 
 
+def label_variants(canonical_labels) -> list[str]:
+    """Mọi giá trị ``loai_vi_pham`` có thể nằm trong CSDL ứng với tập nhãn chuẩn đã cho:
+    nhãn tiếng Anh chuẩn, tên khác của model (``leave_seat``, ``moving``...) và tên tiếng Việt
+    (log mẫu/cũ lưu bằng tiếng Việt). Dùng để lọc SQL theo loại phòng."""
+    wanted = set(canonical_labels)
+    values = set(wanted)
+    values.update(VIOLATION_NAMES_VI[k] for k in wanted if k in VIOLATION_NAMES_VI)
+    values.update(alias for alias, target in _ALIASES.items() if target in wanted)
+    return sorted(values)
+
+
 def vi_label(label: str | None) -> str | None:
     """Tên tiếng Việt của một nhãn. Không biết nhãn thì trả lại nguyên văn (không báo lỗi),
     nên dữ liệu cũ đã là tiếng Việt hoặc giá trị rỗng như "—" vẫn hiển thị bình thường."""

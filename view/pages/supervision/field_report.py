@@ -3,6 +3,7 @@ import streamlit as st
 from src.database_query import notifications as db
 from view.component.report_list import render_request_list
 from src.services.load_report_record import _load_records
+from src.services.report_locations import canonical_location, example_location, load_place_catalog
 
 st.set_page_config(layout="wide", page_title="Biên bản ca thi", page_icon=":material/description:")
 
@@ -23,27 +24,31 @@ left, export_col, right = st.columns([5, 1.5, 1.5], vertical_alignment="center")
 
 @st.dialog("Gửi biên bản ca thi", width="large")
 def field_dialog():
+    catalog = load_place_catalog()
+    example_building, example_room = example_location(catalog)  # gợi ý lấy từ CSDL
     with st.form("field_report_form", clear_on_submit=False):
         c1, c2, c3 = st.columns(3)
         with c1:
-            mon_thi = st.text_input("Môn thi", value="Tin học đại cương")
+            mon_thi = st.text_input("Môn thi", placeholder="Ví dụ: Tin học đại cương")
         with c2:
-            toa_nha = st.text_input("Tòa nhà", value="Giảng đường Nguyễn Đăng")
+            toa_nha = st.text_input("Tòa nhà", placeholder=f"Ví dụ: {example_building}")
         with c3:
-            phong_thi = st.text_input("Phòng thi", value="ND.202")
+            phong_thi = st.text_input("Phòng thi", placeholder=f"Ví dụ: {example_room}")
         ghi_chu = st.text_area(
             "Ghi chú giáo viên",
-            value="Danh sách vi phạm do giáo viên ghi nhận và xác nhận trong ca thi.",
+            placeholder="Danh sách vi phạm do giáo viên ghi nhận và xác nhận trong ca thi.",
             height=130,
         )
         submitted = st.form_submit_button("Gửi biên bản cho quản trị viên", type="primary", use_container_width=True)
     if submitted:
-        if not mon_thi.strip() or not phong_thi.strip():
-            st.warning("Vui lòng nhập môn thi và phòng thi.")
+        if not mon_thi.strip() or not toa_nha.strip() or not phong_thi.strip():
+            st.warning("Vui lòng nhập môn thi, tòa nhà và phòng thi.")
         elif "professor_id" not in st.session_state:
             st.error("Không tìm thấy thông tin tài khoản đang đăng nhập.")
         else:
             try:
+                # Gõ khớp tòa nhà/phòng trong CSDL thì lưu đúng tên chuẩn để bộ lọc tìm được.
+                toa_nha, phong_thi = canonical_location(toa_nha, phong_thi, catalog)
                 db.create_request(
                     st.session_state["professor_id"],
                     db.REQUEST_FIELD_REPORT,

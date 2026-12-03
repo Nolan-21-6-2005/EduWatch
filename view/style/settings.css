@@ -1,0 +1,132 @@
+/* =========================================================
+   EDUWATCH — SETTINGS PAGE (view/pages/settings.py)
+   Cùng phong cách trang cá nhân; mỗi nội dung một dòng (.ew-st-row).
+   Dùng lại .ew-pf-title / .ew-pf-name / .ew-pf-code / .ew-pf-identity của profile.css.
+   ========================================================= */
+
+.st-key-ew_settings_page {
+    --pf-radius: 14px;
+    --pf-pad: 28px;
+    --pf-field-h: 46px;
+    --pf-line: #d5dad7;
+    max-width: 1120px;
+    margin: 0 auto;
+    gap: 1.25rem !important;
+}
+
+.st-key-ew_settings_page [class*="st-key-settings_card"] {
+    background: var(--ew-surface);
+    border: 1px solid var(--ew-border);
+    border-radius: var(--pf-radius);
+    box-shadow: var(--ew-shadow);
+}
+
+.st-key-settings_card_header { padding: var(--pf-pad) !important; gap: 1.4rem !important; }
+
+.st-key-ew_settings_page [class*="st-key-settings_card_"]:not(.st-key-settings_card_header) {
+    padding: 0 var(--pf-pad) var(--pf-pad) !important;
+    overflow: hidden;
+    gap: 0.75rem !important;
+}
+
+/* Header: biểu tượng | tiêu đề | trạng thái */
+.st-key-settings_header_top { flex-wrap: wrap; gap: 1.6rem !important; }
+.st-key-settings_header_top > [data-testid="stElementContainer"] { flex: 0 1 auto !important; width: auto !important; }
+.st-key-settings_header_top > [data-testid="stElementContainer"]:last-child { margin-left: auto; }
+.st-key-settings_header_top .ew-status { padding: 8px 16px; font-size: 0.82rem; }
+
+.ew-st-icon {
+    display: flex; align-items: center; justify-content: center;
+    width: 84px; height: 84px; border-radius: 50%;
+    border: 4px solid var(--ew-green-soft);
+    background: var(--ew-green-soft);
+    color: var(--ew-green-dark);
+}
+.ew-st-icon .ew-pf-cam-icon { font-size: 40px; }
+
+.st-key-settings_header_actions {
+    padding-top: 22px;
+    border-top: 1px solid var(--ew-border);
+}
+
+.st-key-ew_settings_page .st-key-settings_btn_refresh button {
+    height: var(--pf-field-h);
+    padding: 0 22px;
+    border: 1.5px solid var(--ew-green) !important;
+    border-radius: 10px !important;
+    background: var(--ew-surface) !important;
+    color: var(--ew-green-dark) !important;
+    font-weight: 700 !important;
+}
+.st-key-ew_settings_page .st-key-settings_btn_refresh button:hover {
+    background: var(--ew-green-soft) !important;
+    transform: none !important;
+}
+
+/* ---------- Một dòng: nhãn trái, giá trị phải ---------- */
+.ew-st-row, .st-key-ew_settings_page [class*="st-key-settings_row_"] {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.ew-st-label {
+    flex: 0 0 240px;
+    color: var(--ew-text);
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
+.ew-st-box {
+    display: flex;
+    align-items: center;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: var(--pf-field-h);
+    padding: 6px 14px;
+    border: 1px solid var(--pf-line);
+    border-radius: 10px;
+    background: var(--ew-surface);
+    color: var(--ew-text);
+    font-size: 0.95rem;
+    word-break: break-word;
+}
+.ew-st-box .ew-status { padding: 4px 10px; }
+
+/* Hàng điều khiển (toggle, chọn card): nhãn cố định, widget chiếm phần còn lại */
+.st-key-ew_settings_page [class*="st-key-settings_row_"] > [data-testid="stElementContainer"]:first-child {
+    flex: 0 0 240px !important;
+    width: 240px !important;
+}
+.st-key-ew_settings_page [class*="st-key-settings_row_"] > [data-testid="stElementContainer"]:last-child {
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0;
+}
+.st-key-settings_row_gpu [data-baseweb="select"] > div {
+    min-height: var(--pf-field-h);
+    border: 1px solid var(--pf-line);
+    border-radius: 10px;
+    background: var(--ew-surface);
+}
+.st-key-settings_row_gpu [data-baseweb="select"] > div:focus-within {
+    border-color: var(--ew-green);
+    box-shadow: 0 0 0 3px rgba(76, 166, 107, 0.14);
+}
+
+.st-key-settings_form_actions { justify-content: flex-end; padding-top: 6px; }
+.st-key-ew_settings_page .st-key-settings_btn_save button {
+    height: var(--pf-field-h);
+    min-width: 170px;
+    border-radius: 10px !important;
+    font-weight: 700 !important;
+}
+
+@media (max-width: 760px) {
+    .st-key-ew_settings_page { --pf-pad: 18px; }
+    .ew-st-row, .st-key-ew_settings_page [class*="st-key-settings_row_"] { flex-wrap: wrap; gap: 6px; }
+    .ew-st-label,
+    .st-key-ew_settings_page [class*="st-key-settings_row_"] > [data-testid="stElementContainer"]:first-child {
+        flex-basis: 100% !important; width: 100% !important;
+    }
+}

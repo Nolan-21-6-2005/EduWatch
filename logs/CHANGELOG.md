@@ -9,6 +9,38 @@ Mục chưa rõ ngày chính xác được ghi theo tháng.
 
 ---
 
+## [2026-12-01] Trang Cài đặt: tăng tốc phần cứng
+
+- **Thêm** — Trang `view/pages/settings.py` (`url_path="settings"`, khai báo `SETTINGS_PAGE` trong `view/navigation.py`, có ở cả 3 vai trò); nút bánh răng ở topbar chuyển trang bằng `st.switch_page`. Giao diện theo trang cá nhân (`view/style/settings.css`), mỗi nội dung một dòng.
+- **Thêm** — Công tắc bật/tắt tăng tốc phần cứng và chọn card đồ họa; lưu ở `data_model/settings.json` (`src/services/app_settings.py`), áp dụng ngay bằng cách nạp lại model ở nền (`camera_services.reload_model`).
+- **Thêm** — Dò card đồ họa (`src/services/hardware_services.py`): DXGI (thứ tự = `device_id` của DirectML), kiểm tra DirectX 12 bằng `D3D12CreateDevice`, driver/ngày driver từ `Win32_VideoController`; đánh giá hỗ trợ YOLO (Hỗ trợ / Hạn chế / Không hỗ trợ / Chưa sẵn sàng). API `GET/POST /settings/hardware` (`src/backend/settings_router.py`).
+- **Thay đổi** — `DirectMLYOLO` nhận `use_gpu` (False = chỉ CPU). Bỏ hằng `DIRECTML_DEVICE_ID = 1` cứng; chưa lưu cài đặt thì ưu tiên GPU 1 nếu dùng được, ngược lại chọn card nhiều VRAM nhất. Nạp GPU lỗi thì tự chuyển sang CPU.
+- **Kiểm tra** — Logic đánh giá/chọn thiết bị, API và trang bằng `AppTest` trên Linux với dữ liệu card giả lập. Phần gọi DXGI/D3D12/PowerShell chỉ chạy trên Windows, chưa thử trên máy thật.
+
+---
+
+## [2026-11-28] Bộ lọc báo cáo lấy từ CSDL; form báo cáo sự cố dùng ô văn bản
+
+- **Sửa** — Bộ lọc của các bảng lịch sử (Xuất biên bản, Báo cáo sự cố, hai tab trong Thống kê báo cáo; `view/component/report_list.py`):
+  - "Tòa nhà / Phòng học" trước đây lấy từ chính các báo cáo nên hiện lẫn cách viết khác nhau ("Giảng đường Nguyễn Đăng" và "Nguyễn Đăng") và thiếu phòng chưa có báo cáo. Nay lấy từ bảng `Buildings` + `Rooms` (`src/services/report_locations.py`: `load_place_catalog`, `match_place`), gồm cả tòa nhà/phòng ngừng hoạt động. Báo cáo được gắn với phòng theo mã phòng; phòng không có trong CSDL chỉ hiện khi chọn "Tất cả phòng học".
+  - "Loại sự cố" / "Môn thi": các giá trị thật trong CSDL, gộp cách viết chỉ khác hoa/thường hoặc khoảng trắng (lấy cách viết phổ biến nhất); lọc cũng so sánh theo cách đó.
+- **Thay đổi** — Form "Gửi báo cáo sự cố" của bảo vệ: Tòa nhà và Phòng học đổi từ `st.selectbox` (danh sách cố định trong code) sang `st.text_input`, gợi ý lấy từ CSDL; bắt buộc nhập cả hai. Gõ khớp tòa nhà/phòng trong CSDL (`canonical_location`) thì lưu đúng tên chuẩn, không khớp thì giữ nguyên chữ nhập.
+- **Thay đổi** — Form "Gửi biên bản ca thi" của giảng viên: bỏ các giá trị mặc định cố định (môn "Tin học đại cương", "Giảng đường Nguyễn Đăng", "ND.202" và ghi chú mẫu), thay bằng gợi ý trống lấy từ CSDL; bắt buộc nhập thêm Tòa nhà; cũng chuẩn hóa tên tòa nhà/phòng khi lưu.
+- **Ghi nhận** — Trong bản CSDL hiện tại, 14/132 báo cáo và biên bản dùng phòng không có trong bảng `Rooms` (`ND.202`, `ND.206`, `ND.301`, `ND.211`, `A.202`, phần lớn do giá trị mặc định cũ của form), nên chỉ hiện khi chọn "Tất cả phòng học". Một số loại sự cố sai chính tả ("Camera offine", "Cam offline") vẫn là các mục riêng vì là dữ liệu thật.
+- **Kiểm tra** — Bằng `AppTest` của Streamlit trên bản CSDL hiện tại: lọc theo phòng, theo loại sự cố/môn thi và theo trạng thái, số dòng bảng nhận được khớp truy vấn trực tiếp CSDL ở cả 7 trường hợp thử; form bảo vệ không còn selectbox, báo thiếu khi bỏ trống, lưu đúng tên chuẩn. Phần gửi form trong `st.dialog` được thử bằng harness hiển thị form trực tiếp; chưa thử trên trình duyệt thật.
+
+---
+
+## [2026-11-27] Sửa lọc log theo loại phòng; nút "Xem tất cả lịch sử"
+
+- **Sửa** — Panel nhật ký ở trang Giám sát phải lọc theo **nhóm lỗi của loại phòng**: phòng thường chỉ hiện 3 lỗi dùng chung (`sleeping`, `eating`, `leaving_seat`), phòng thi hiện cả 8 lỗi. Lỗi dùng chung tồn tại ở cả hai loại phòng nên log của chúng hiện ở cả hai; lỗi chỉ có ở phòng thi (`phone`, `turning_head`, `standing`, `reading`, `walking`) không hiện ở phòng thường. Lọc theo nhãn, **không** theo cột `session` (thử lọc theo `session` ở bản nháp đầu là sai vì làm log lỗi dùng chung chỉ hiện ở đúng phòng đã ghi). `db_rows()` / `count_pending_violations()` nhận danh sách giá trị `loai_vi_pham`; `label_variants()` (`utils/labels_vi.py`) liệt kê mọi giá trị có thể lưu trong DB cho một tập nhãn chuẩn (nhãn tiếng Anh, tên khác của model, tên tiếng Việt của log mẫu) nên log mẫu lưu bằng tiếng Việt cũng được lọc đúng. Số "chưa xử lý" tính theo cùng nhóm nhãn. Log nhãn cũ không thuộc 8 lỗi (ví dụ "Cúi người sâu") không hiện ở panel nào.
+- **Sửa** — Lỗi từ đợt trước khiến panel không lọc được theo phòng: trong `violation_panel.html`, chuỗi giữ chỗ `__SESSION__` và `__VERSION__` trùng với tên thuộc tính `window.__SESSION__` / `window.__VERSION__` nên bị thay luôn cả tên thuộc tính (`window.study = ...`, `window.1795… = ...`), làm lỗi cú pháp cả khối script khởi tạo; panel không biết loại phòng và luôn tải log không lọc. Đổi thành `__PANEL_SESSION__`, `__PANEL_VERSION__`.
+- **Thay đổi** — Nút "XEM TẤT CẢ LỊCH SỬ" chuyển từ liên kết `http://localhost:8501/logs` trong iframe (tải lại cả trang, mất phiên) sang `st.page_link("view/pages/logs.py")` đặt ngay dưới panel ở `supervision_detector.py`, dùng đúng đường dẫn đã khai báo trong `view/navigation.py`; không dùng `session_state`. Style ở `.st-key-log_more` (`detector.css`); chiều cao iframe panel trừ `--ew-more-h` để đáy nút thẳng hàng với khung camera. Đã xóa CSS `.violation-footer` không còn dùng.
+- **Ghi nhận** — `IMGSZ` trong `camera_services.py` được đổi từ 320 lên 1024 (README đã cập nhật theo).
+- **Kiểm tra** — Trên bản DB hiện tại, `session=study` chỉ trả `sleeping`/`eating`/`leaving_seat`, `session=exam` trả cả các lỗi chỉ có ở phòng thi; log `sleeping` ghi ở phòng thi hiện ở cả hai panel, log `phone` không lọt sang phòng thường; số "chưa xử lý" khớp truy vấn trực tiếp (321 / 882); chạy JS của panel bằng Node với DOM giả: URL polling có `session`; `st.page_link` chạy không lỗi với vai trò giảng viên, đường dẫn sai báo `StreamlitPageNotFoundError`. Chưa bấm thử nút trên trình duyệt thật.
+
+---
+
 ## [Cuối 11/2026] Model mới, nhãn theo phòng, tối ưu Windows, log thời gian thực
 
 ### Nhận diện AI
@@ -23,7 +55,7 @@ Mục chưa rõ ngày chính xác được ghi theo tháng.
 ### Nhật ký thời gian thực
 - **Thêm** — `GET /violations/live?session=&since=`: panel hỏi mỗi giây, backend trả ngay nếu phiên bản chưa đổi (`src/services/live_events.py`, `notify()` sau khi ghi log và sau khi duyệt).
 - **Thay đổi** — `view/asset/violation_panel.js` viết lại: chỉ thêm/sửa/xóa đúng thẻ thay đổi, hiệu ứng thẻ mới, chấm trạng thái đỏ khi mất kết nối, tạm dừng khi tab ẩn, làm mới đầy đủ mỗi 10 giây. Ảnh bằng chứng tải qua URL `/evidence/...` thay vì base64.
-- **Thay đổi** — Panel và `GET /violations` lọc theo loại phòng (`?session=exam|study`).
+- **Thay đổi** — Panel và `GET /violations` nhận tham số loại phòng `?session=exam|study` (bản đầu lọc theo nhãn, đã sửa sang lọc theo cột `session` ở mục 2026-11-27).
 
 ### Tối ưu cho Windows
 - **Thêm** — `run_windows.bat` và `run_app.py`: tạo `.venv`, cài thư viện, chạy backend + giao diện, mở trình duyệt; không dùng `--reload`; ép UTF-8.

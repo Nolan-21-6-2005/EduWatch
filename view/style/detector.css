@@ -126,6 +126,8 @@ header[data-testid="stHeader"] {
   /* Khung camera cao đúng phần còn lại của màn hình nên không phải cuộn trang. */
   --ew-stage-h: clamp(380px, calc(100dvh - var(--ew-chrome-h)), 2400px);
   --ew-filter-h: 82px;
+  /* Chiều cao dải chứa nút "Xem tất cả lịch sử" dưới panel nhật ký (nút 36px + khoảng cách). */
+  --ew-more-h: 52px;
 }
 
 /* Streamlit gắn cứng chiều cao (flex-basis 820px) cho khối bọc iframe; bỏ đi để chiều cao
@@ -161,10 +163,42 @@ header[data-testid="stHeader"] {
 .st-key-log_list iframe {
   display: block;
   width: 100% !important;
-  height: calc(var(--ew-stage-h) + var(--ew-filter-h)) !important;
+  /* Trừ chiều cao nút bên dưới để đáy nút thẳng hàng với đáy khung camera. */
+  height: calc(var(--ew-stage-h) + var(--ew-filter-h) - var(--ew-more-h)) !important;
   min-width: 280px;
   border: 0 !important;
   background: transparent !important;
+}
+
+/* Nút "Xem tất cả lịch sử" (st.page_link) dưới panel nhật ký. */
+.st-key-log_more {
+  margin: 8px 0 0 !important;
+  padding: 0 !important;
+}
+.st-key-log_more [data-testid="stPageLink"] { width: 100%; }
+.st-key-log_more [data-testid="stPageLink-NavLink"] {
+  width: 100%;
+  min-height: 36px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #4ca66b;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #13804a;
+  text-decoration: none;
+}
+.st-key-log_more [data-testid="stPageLink-NavLink"]:hover {
+  background: #f1f8f3;
+  border-color: #13804a;
+}
+.st-key-log_more [data-testid="stPageLink-NavLink"] p {
+  margin: 0;
+  color: #13804a;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .05em;
 }
 
 /* Màn hình hẹp: cột xếp chồng, panel dùng chiều cao cố định. */

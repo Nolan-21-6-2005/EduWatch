@@ -1,13 +1,13 @@
 import streamlit as st
 
 from view.component.notification import notification_bell, notification_panel
-from view.navigation import get_pages_for_role
+from view.navigation import SETTINGS_PAGE, get_pages_for_role
 
 SEARCH_KEY = "topbar_search"
 SEARCH_TARGET_KEY = "_topbar_search_target"
 
 # Tên hiển thị trong ô tìm kiếm cho những trang có tiêu đề điều hướng khác.
-SEARCH_LABELS = {"profile": "Thông tin cá nhân"}
+SEARCH_LABELS = {"profile": "Thông tin cá nhân", "settings": "Cài đặt"}
 
 
 def _search_options(pages=None) -> dict:
@@ -77,10 +77,11 @@ def show_topbar(page_title="Trang chủ", pages=None):
 
         notification_bell()    
             
-        st.button(
+        if st.button(
             ":material/settings:",
             key="topbar_settings",
             help="Cài đặt",
-        )
+        ):
+            st.switch_page(SETTINGS_PAGE)
         
     notification_panel() 

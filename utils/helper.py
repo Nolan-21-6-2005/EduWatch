@@ -32,7 +32,7 @@ def getdatabase_path():
 @lru_cache(maxsize=None)
 def getmodel_path():
     BASE_DIR = Path(__file__).resolve().parent.parent 
-    MODEL_PATH = BASE_DIR / "AI_model" / "yolo_eduwatch.pt"
+    MODEL_PATH = BASE_DIR / "AI_model" / "yolo_eduwatch.onnx"
     return MODEL_PATH
 
 @_st_cached

@@ -126,6 +126,10 @@ class DetectionPipeline:
         self._jobs.put(job)
         return job.future
 
+    def reset_model(self) -> None:
+        """Bỏ model hiện tại; lần dự đoán tiếp theo sẽ gọi lại model_loader (đổi thiết bị chạy)."""
+        self._model = None
+
     def stats(self) -> dict:
         with self._stats_lock:
             return {
@@ -174,10 +178,12 @@ class DetectionPipeline:
 
     def _run_batch(self, batch: list[_Job]) -> None:
         try:
-            if self._model is None:
+            model = self._model
+            if model is None:
                 self._setup_model(self._model_loader())
+                model = self._model
             kwargs = {"classes": self._class_ids} if self._class_ids else {}
-            results = self._model(
+            results = model(
                 [job.frame for job in batch],
                 imgsz=self._imgsz,
                 verbose=False,

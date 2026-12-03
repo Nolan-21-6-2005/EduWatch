@@ -10,9 +10,12 @@ from __future__ import annotations
 
 import pandas as pd
 import streamlit as st
+import re
+from collections import Counter
 from datetime import date
 
 from src.services.load_report_record import REPORT_SPECS
+from src.services.report_locations import load_place_catalog, match_place
 from utils.helper import _format_status, date_range_bounds
 from view.component.admin_table import render_admin_table
 from view.component.export_button import render_export_button
@@ -35,16 +38,23 @@ def _text(value) -> str:
     return "" if value is None or pd.isna(value) else str(value).strip()
 
 
-def _place_label(row, room_column: str) -> str:
-    """Nhãn "Tòa nhà / Phòng" của một báo cáo, cùng kiểu với bộ lọc ở Nhật ký vi phạm.
+def _place_label(row, room_column: str, catalog: list[dict]) -> str:
+    """Nhãn "Tòa nhà / Phòng" (đúng như trong CSDL) của một báo cáo.
 
-    Trả về chuỗi rỗng nếu báo cáo không ghi tòa nhà lẫn phòng.
+    Khớp theo mã phòng với bảng Rooms/Buildings (xem ``match_place``). Trả về chuỗi rỗng nếu
+    phòng của báo cáo không có trong CSDL; báo cáo đó vẫn hiện khi chọn "Tất cả phòng học".
     """
     building = _text(row.get("toa_nha"))
     room = _text(row.get(room_column))
     if not building and " - " in room:  # dữ liệu cũ ghi gộp "Tòa nhà - Phòng"
         building, _, room = room.rpartition(" - ")
-    return " / ".join(part.strip() for part in (building, room) if part.strip())
+    item = match_place(building, room, catalog)
+    return item["label"] if item else ""
+
+
+def _title_key(value) -> str:
+    """Khóa so sánh không phân biệt hoa/thường và khoảng trắng thừa ("Camera  Offline" = "camera offline")."""
+    return re.sub(r"\s+", " ", _text(value)).casefold()
 
 
 def _default_filters() -> dict:
@@ -80,18 +90,23 @@ def render_request_list(
     st.session_state.setdefault(applied_key, _default_filters())
 
     category_col, category_label, all_label = CATEGORY[kind]
-    titles = sorted({t for t in frame[category_col].dropna().astype(str) if t}) if not frame.empty else []
+    # Loại sự cố / môn thi là chữ người dùng nhập nên không có bảng danh mục: lấy các giá trị thật
+    # đang có trong CSDL, gộp các cách viết chỉ khác hoa/thường hoặc khoảng trắng (lấy cách viết phổ biến nhất).
+    spellings: dict[str, Counter] = {}
+    if not frame.empty:
+        for value in frame[category_col].dropna():
+            if _text(value):
+                spellings.setdefault(_title_key(value), Counter())[re.sub(r"\s+", " ", _text(value))] += 1
+    titles = sorted((c.most_common(1)[0][0] for c in spellings.values()), key=str.casefold)
 
-    # Danh sách "Tòa nhà / Phòng" lấy từ chính các báo cáo (giống Nhật ký vi phạm lấy từ nhật ký).
+    # Danh sách "Tòa nhà / Phòng học" lấy từ bảng Buildings + Rooms của CSDL (không phải từ các báo cáo).
     frame = frame.copy()
     room_column = ROOM_COLUMN[kind]
+    catalog = load_place_catalog()
     frame["_place"] = (
-        frame.apply(lambda row: _place_label(row, room_column), axis=1) if not frame.empty else []
+        frame.apply(lambda row: _place_label(row, room_column, catalog), axis=1) if not frame.empty else []
     )
-    places: dict[str, str] = {}
-    for label in sorted(frame["_place"]):
-        if label:
-            places.setdefault(label.casefold(), label)
+    places = [item["label"] for item in catalog]
 
     with st.container(border=False, key=f"{key_prefix}_filter_box"):
         with st.form(f"{key_prefix}_filter_form", border=False):
@@ -105,7 +120,7 @@ def render_request_list(
                 )
             with c2:
                 place_label = st.selectbox(
-                    "TÒA NHÀ / PHÒNG HỌC", [ALL_PLACES, *places.values()], key=widget_keys[1]
+                    "TÒA NHÀ / PHÒNG HỌC", [ALL_PLACES, *places], key=widget_keys[1]
                 )
             with c3:
                 title_label = st.selectbox(
@@ -133,7 +148,7 @@ def render_request_list(
             "start": start,
             "end": end,
             "place": None if place_label == ALL_PLACES else place_label,
-            "title": None if title_label == all_label else title_label,
+            "title": None if title_label == all_label else _title_key(title_label),
             "status": None if status_label == STATUS_OPTIONS[0] else status_label,
         }
 
@@ -145,9 +160,9 @@ def render_request_list(
             created = pd.to_datetime(rows["created_at"], errors="coerce")
             rows = rows[created.dt.date.between(applied["start"], applied["end"])]
         if applied.get("place"):
-            rows = rows[rows["_place"].str.casefold() == applied["place"].casefold()]
+            rows = rows[rows["_place"] == applied["place"]]
         if applied["title"]:
-            rows = rows[rows[category_col] == applied["title"]]
+            rows = rows[rows[category_col].map(_title_key) == applied["title"]]
         if applied["status"]:
             rows = rows[rows["status"].map(_format_status) == applied["status"]]
 
