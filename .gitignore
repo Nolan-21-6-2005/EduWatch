@@ -21,3 +21,10 @@ venv/
 .agents/
 
 # Thư mục logs/ chỉ giữ tài liệu (*.md); file log chạy nằm ngoài git (đã ignore *.log ở trên)
+
+# AI Models
+AI_model/*.onnx
+
+# Compressed files
+*.rar
+*.zip
